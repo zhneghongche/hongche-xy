@@ -1,0 +1,53 @@
+name: 打包安卓 APK
+
+# 在 GitHub 网页上点一下就能自动打出 apk, 本机不用装任何开发环境
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 取出代码
+        uses: actions/checkout@v4
+
+      - name: 准备 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: 安装系统依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git zip unzip openjdk-17-jdk \
+            autoconf libtool pkg-config zlib1g-dev libncurses5-dev \
+            libncursesw5-dev cmake libffi-dev libssl-dev
+
+      - name: 缓存 Android SDK / NDK 与编译缓存
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.buildozer
+            .buildozer
+          key: buildozer-${{ hashFiles('buildozer.spec') }}
+          restore-keys: |
+            buildozer-
+
+      - name: 安装 buildozer 与 cython
+        run: |
+          python -m pip install --upgrade pip
+          pip install buildozer "cython==0.29.36" virtualenv
+
+      - name: 开始打包(约 25-40 分钟)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          yes | buildozer -v android debug
+
+      - name: 上传 apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: 大乐透双色球梅花易数-apk
+          path: bin/*.apk
+          if-no-files-found: error
